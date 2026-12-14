@@ -26,6 +26,9 @@ namespace Uralstech.AvLoader.PostProcessors
     public class MaterialOverrideConfig : ScriptableObject, ISerializationCallbackReceiver
     {
         /// <summary>Runtime map of source shaders to their material override definitions.</summary>
+#if UNITY_6000_6_OR_NEWER
+        [System.NonSerialized]
+#endif
         public Dictionary<Shader, RuntimeMaterialOverrideDefinition> MaterialOverrides = new();
 
         [Tooltip("The list of material override definitions.")]
