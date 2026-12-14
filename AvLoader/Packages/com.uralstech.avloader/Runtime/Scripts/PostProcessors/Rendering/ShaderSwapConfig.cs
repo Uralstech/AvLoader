@@ -30,6 +30,9 @@ namespace Uralstech.AvLoader.PostProcessors
         public Shader? FallbackShader;
 
         /// <summary>Maps source shaders to their replacement shaders.</summary>
+#if UNITY_6000_6_OR_NEWER
+        [System.NonSerialized]
+#endif
         public Dictionary<Shader, Shader> ShaderMap = new();
 
         [Tooltip("Map of shaders to replace, where the source is the original shader and the target is the replacement shader.")]
