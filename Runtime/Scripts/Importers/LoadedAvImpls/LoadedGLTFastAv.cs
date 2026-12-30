@@ -15,7 +15,11 @@
 #if GLTFAST_INSTALLED
 using System;
 using System.Collections.Generic;
+#if GLTFAST_7_OR_HIGHER_INSTALLED
+using Unity.Cloud.Gltfast;
+#else
 using GLTFast;
+#endif
 using UnityEngine;
 using Uralstech.AvLoader.Capabilities;
 
