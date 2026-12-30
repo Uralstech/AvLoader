@@ -23,6 +23,11 @@
             "define": "GLTFAST_INSTALLED"
         },
         {
+            "name": "com.unity.cloud.gltfast",
+            "expression": "7.0.0-exp.2",
+            "define": "GLTFAST_7_OR_HIGHER_INSTALLED"
+        },
+        {
             "name": "com.vrmc.vrm",
             "expression": "0.131.0",
             "define": "UNIVRM10_INSTALLED"

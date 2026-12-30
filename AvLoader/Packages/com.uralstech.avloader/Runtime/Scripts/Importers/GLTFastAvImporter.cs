@@ -16,10 +16,17 @@
 using System;
 using System.IO;
 using System.Threading;
+#if GLTFAST_7_OR_HIGHER_INSTALLED
+using Unity.Cloud.Gltfast;
+using Unity.Cloud.Gltfast.Loading;
+using Unity.Cloud.Gltfast.Logging;
+using Unity.Cloud.Gltfast.Materials;
+#else
 using GLTFast;
 using GLTFast.Loading;
 using GLTFast.Logging;
 using GLTFast.Materials;
+#endif
 using UnityEngine;
 
 #nullable enable
@@ -44,8 +51,13 @@ namespace Uralstech.AvLoader.Importers
         /// <summary>Optional custom glTFast download provider.</summary>
         public IDownloadProvider? DownloadProvider;
 
+#if GLTFAST_7_OR_HIGHER_INSTALLED
+        /// <summary>Optional custom glTFast frame budget.</summary>
+        public FrameBudget? FrameBudget;
+#else
         /// <summary>Optional custom glTFast defer agent.</summary>
         public IDeferAgent? DeferAgent;
+#endif
 
         /// <summary>Optional custom glTFast material generator.</summary>
         public IMaterialGenerator? MaterialGenerator;
@@ -60,16 +72,28 @@ namespace Uralstech.AvLoader.Importers
         /// <inheritdoc/>
         public async Awaitable<LoadedAv?> ImportAvatarAsync(AvSourceData rawData, bool throwOnFail, CancellationToken token = default)
         {
+#if GLTFAST_7_OR_HIGHER_INSTALLED
+            FrameBudget? deferAgent = FrameBudget;
+#if UNITY_EDITOR
+            if (!UnityEditor.EditorApplication.isPlaying && deferAgent == null)
+                deferAgent = Unity.Cloud.Gltfast.FrameBudget.Unlimited;
+#endif
+#else
             IDeferAgent? deferAgent = DeferAgent;
 #if UNITY_EDITOR
             if (!UnityEditor.EditorApplication.isPlaying && deferAgent == null)
                 deferAgent = new UninterruptedDeferAgent();
 #endif
+#endif
 
             GltfImport import = new(DownloadProvider, deferAgent, MaterialGenerator, Logger);
             Uri? modelUri = !string.IsNullOrEmpty(rawData.ModelPath) ? new Uri(rawData.ModelPath) : null;
 
+#if GLTFAST_7_OR_HIGHER_INSTALLED
+            bool success = await import.LoadAsync(rawData.Model, modelUri, ImportSettings, token);
+#else
             bool success = await import.Load(rawData.Model, modelUri, ImportSettings, token);
+#endif
             if (!success)
             {
                 import.Dispose();
@@ -85,22 +109,24 @@ namespace Uralstech.AvLoader.Importers
             if (await GetGameObjectInstantiatorAndDisposeOnFail(import, gameObject, throwOnFail) is not GameObjectInstantiator instantiator)
                 return null;
 
+#if GLTFAST_7_OR_HIGHER_INSTALLED
+            success = await import.InstantiateMainSceneAsync(instantiator, token) != null;
+#else
             success = await import.InstantiateMainSceneAsync(instantiator, token);
-            if (!success)
-            {
-                import.Dispose();
-                UnityEngine.Object.Destroy(gameObject);
+#endif
+            if (success)
+                return new LoadedGLTFastAv(
+                    gameObject, import, rawData.Metadata,
+                    rawData.FullRender, rawData.BustRender,
+                    typeof(GLTFastAvImporter)
+                );
+            
+            import.Dispose();
+            UnityEngine.Object.Destroy(gameObject);
 
-                if (throwOnFail) throw new InvalidDataException("Could not import glTF main scene.");
-                Debug.LogWarning($"{nameof(GLTFastAvImporter)}: Could not import glTF main scene.");
-                return null;
-            }
-
-            return new LoadedGLTFastAv(
-                gameObject, import, rawData.Metadata,
-                rawData.FullRender, rawData.BustRender,
-                typeof(GLTFastAvImporter)
-            );
+            if (throwOnFail) throw new InvalidDataException("Could not import glTF main scene.");
+            Debug.LogWarning($"{nameof(GLTFastAvImporter)}: Could not import glTF main scene.");
+            return null;
         }
 
         private async Awaitable<GameObjectInstantiator?> GetGameObjectInstantiatorAndDisposeOnFail(GltfImport import, GameObject gameObject, bool throwOnFail)
